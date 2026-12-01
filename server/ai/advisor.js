@@ -8,6 +8,18 @@ const IMAGE_TYPES = {
   '.webp': 'image/webp', '.gif': 'image/gif',
 }
 const MAX_IMAGE_BYTES = 3.5 * 1024 * 1024 // base64 adds about a third; the API limit is 5 MB per image
+const MAX_ANSWER_WORDS = 110
+
+function limitAnswerLength(value) {
+  const words = value.trim().split(/\s+/)
+  if (words.length <= MAX_ANSWER_WORDS) return value.trim()
+
+  const shortened = words.slice(0, MAX_ANSWER_WORDS).join(' ')
+  const sentenceEnd = Math.max(shortened.lastIndexOf('.'), shortened.lastIndexOf('?'), shortened.lastIndexOf('!'))
+  return sentenceEnd > shortened.length * 0.6
+    ? shortened.slice(0, sentenceEnd + 1).trim()
+    : `${shortened.replace(/[,:;\s]+$/, '')}.`
+}
 
 function systemPrompt(language) {
   const lang = language === 'en' ? 'English' : 'Hausa'
@@ -65,9 +77,9 @@ async function nvidia({ language, text, photoPath }) {
     headers: { Authorization: `Bearer ${key}`, 'content-type': 'application/json' },
     body: JSON.stringify({
       model: process.env.NVIDIA_MODEL || 'nvidia/nemotron-3.5-super-vl-120b-a12b',
-      // Keep thinking mode off for this short voice-answer task. If reasoning
-      // consumes the token budget, NVIDIA may return no final message content.
-      max_tokens: 1200,
+      // This is a short spoken answer. Thinking is disabled and output is
+      // capped so repeated/overlong generations don't stall speech synthesis.
+      max_tokens: 500,
       chat_template_kwargs: { enable_thinking: false },
       messages: [{ role: 'system', content: systemPrompt(language) }, { role: 'user', content }],
     }),
@@ -77,7 +89,7 @@ async function nvidia({ language, text, photoPath }) {
   if (!res.ok) {
     throw new Error(`NVIDIA advisor failed (${res.status}): ${JSON.stringify(data.error || data).slice(0, 300)}`)
   }
-  const answer = String(data.choices?.[0]?.message?.content || '').trim()
+  const answer = limitAnswerLength(String(data.choices?.[0]?.message?.content || ''))
   if (!answer) throw new Error('The advisor returned an empty answer.')
   return answer
 }
