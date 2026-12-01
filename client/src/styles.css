@@ -223,6 +223,7 @@ input:focus, select:focus, textarea:focus {
 .ag-card { padding: 16px; margin-top: 12px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow); }
 .ag-card p { margin-top: 8px; }
 .ag-card audio { width: 100%; margin-top: 10px; }
+.ag-answer-audio { display: grid; gap: 4px; }
 .ag-card.answer { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); background: linear-gradient(180deg, var(--accent-soft), var(--surface) 60%); }
 .ag-label { font-size: 13px; font-weight: 700; color: var(--accent-text); text-transform: uppercase; letter-spacing: 0.04em; }
 .ag-label small { font-size: 12px; font-weight: 500; color: var(--muted); text-transform: none; letter-spacing: 0; }

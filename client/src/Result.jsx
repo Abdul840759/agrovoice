@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, fileUrl } from './api'
 import Hero from './Hero'
 import { Back } from './Icons'
@@ -17,6 +17,8 @@ export default function Result({ id, onBack }) {
   const [urls, setUrls] = useState({})
   const [error, setError] = useState('')
   const [tick, setTick] = useState(0) // changing this restarts the loading and checking
+  const answerAudioRef = useRef(null)
+  const [audioMessage, setAudioMessage] = useState('')
 
   // Load the question. While it is still pending, check again every 3 seconds.
   useEffect(() => {
@@ -49,6 +51,43 @@ export default function Result({ id, onBack }) {
       })
     return () => { stopped = true; made.forEach((u) => u && URL.revokeObjectURL(u)) }
   }, [q?.photo_file, q?.audio_file, q?.answer_audio_file])
+
+  // Try to play the generated answer as soon as the audio is ready. Browsers
+  // may block autoplay until the farmer taps Play, so keep manual controls too.
+  useEffect(() => {
+    const audio = answerAudioRef.current
+    if (!audio || !urls.answerAudio) return
+    let stopped = false
+    let attempted = false
+    const tryAutoplay = async () => {
+      if (attempted) return
+      attempted = true
+      try {
+        await audio.play()
+        if (!stopped) setAudioMessage('Ana kunna amsa... (Playing answer...)')
+      } catch {
+        if (!stopped) setAudioMessage('Danna Play don jin amsar. (Tap Play to hear the answer.)')
+      }
+    }
+    audio.addEventListener('canplay', tryAutoplay, { once: true })
+    if (audio.readyState >= 3) tryAutoplay()
+    return () => {
+      stopped = true
+      audio.removeEventListener('canplay', tryAutoplay)
+    }
+  }, [urls.answerAudio])
+
+  async function playAnswer() {
+    const audio = answerAudioRef.current
+    if (!audio) return
+    try {
+      audio.currentTime = 0
+      await audio.play()
+      setAudioMessage('Ana kunna amsa... (Playing answer...)')
+    } catch {
+      setAudioMessage('Ba a iya kunna sautin ba. (Could not play audio.)')
+    }
+  }
 
   async function retry() {
     try {
@@ -101,7 +140,24 @@ export default function Result({ id, onBack }) {
             </>
           )}
           {q.answer_text && <p>{q.answer_text}</p>}
-          {urls.answerAudio && <audio controls src={urls.answerAudio} />}
+          {urls.answerAudio && (
+            <div className="ag-answer-audio">
+              <button type="button" className="ag-retry" onClick={playAnswer}>
+                Kunna amsa (Play answer)
+              </button>
+              <audio
+                ref={answerAudioRef}
+                controls
+                preload="auto"
+                src={urls.answerAudio}
+                onPlay={() => setAudioMessage('Ana kunna amsa... (Playing answer...)')}
+                onPause={() => setAudioMessage('')}
+                onEnded={() => setAudioMessage('')}
+                onError={() => setAudioMessage('Ba a iya loda sautin ba. (Could not load audio.)')}
+              />
+              {audioMessage && <p className="ag-meta" aria-live="polite">{audioMessage}</p>}
+            </div>
+          )}
         </section>
       </div>
     </main>
