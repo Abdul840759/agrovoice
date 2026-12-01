@@ -60,7 +60,7 @@ async function nvidia({ language, text, photoPath }) {
     : `The farmer sent only a photo of their crop. Tell them what you see and what to do. If you cannot tell, ask what they want to know.${photoNote}`
   content.push({ type: 'text', text: question })
 
-  const res = await fetch(`${base}/v1/messages`, {
+  const res = await fetch(`${base}/chat/completions`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'content-type': 'application/json' },
     body: JSON.stringify({
