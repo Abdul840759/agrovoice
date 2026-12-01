@@ -65,7 +65,10 @@ async function nvidia({ language, text, photoPath }) {
     headers: { Authorization: `Bearer ${key}`, 'content-type': 'application/json' },
     body: JSON.stringify({
       model: process.env.NVIDIA_MODEL || 'nvidia/nemotron-3.5-super-vl-120b-a12b',
-      max_tokens: 700,
+      // Keep thinking mode off for this short voice-answer task. If reasoning
+      // consumes the token budget, NVIDIA may return no final message content.
+      max_tokens: 1200,
+      chat_template_kwargs: { enable_thinking: false },
       messages: [{ role: 'system', content: systemPrompt(language) }, { role: 'user', content }],
     }),
     signal: AbortSignal.timeout(90_000),
