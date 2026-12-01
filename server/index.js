@@ -6,7 +6,6 @@ import multer from 'multer'
 import path from 'node:path'
 import fs from 'node:fs'
 import crypto from 'node:crypto'
-import { OAuth2Client } from 'google-auth-library'
 import { fileURLToPath } from 'node:url'
 import { connectDatabase, Question, User, toQuestionJSON } from './db.js'
 import { processQuestion, resumePending } from './ai/pipeline.js'
@@ -14,7 +13,6 @@ import { processQuestion, resumePending } from './ai/pipeline.js'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PORT = process.env.PORT || 4000
 const JWT_SECRET = process.env.JWT_SECRET
-const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID)
 
 if (!JWT_SECRET || JWT_SECRET.startsWith('paste-') || JWT_SECRET.length < 32) {
   console.error('Missing JWT_SECRET. Create server/.env and set a long random JWT_SECRET (see README step 3).')
@@ -108,13 +106,6 @@ async function sendVerificationEmail(email, code) {
   }
 }
 
-async function getGoogleProfile(credential) {
-  if (!process.env.GOOGLE_CLIENT_ID) throw new Error('Google sign-in is not configured yet.')
-  const ticket = await googleClient.verifyIdToken({ idToken: credential, audience: process.env.GOOGLE_CLIENT_ID })
-  const payload = ticket.getPayload()
-  if (!payload?.email || !payload.email_verified || !payload.sub) throw new Error('Google did not return a verified email address.')
-  return { email: payload.email.toLowerCase(), name: payload.name || payload.email.split('@')[0], google_sub: payload.sub }
-}
 
 // ---------- auth routes ----------
 
@@ -188,39 +179,6 @@ app.post('/api/auth/resend-code', async (req, res, next) => {
     await sendVerificationEmail(email, code)
     res.json({ ok: true })
   } catch (e) { next(e) }
-})
-
-app.post('/api/auth/google', async (req, res, next) => {
-  try {
-    const profile = await getGoogleProfile(req.body.credential)
-    const row = await User.findOne({ $or: [{ email: profile.email }, { google_sub: profile.google_sub }] })
-    if (row) {
-      if (row.email !== profile.email) return res.status(409).json({ error: 'This Google account is already linked to a different email.' })
-      row.email_verified = true
-      row.google_sub = profile.google_sub
-      await row.save()
-      const user = { id: String(row._id), name: row.name, phone: row.phone }
-      return res.json({ token: signToken(user), user })
-    }
-    res.json({ needsProfile: true, email: profile.email, name: profile.name })
-  } catch (e) { res.status(400).json({ error: e.message || 'Google sign-in failed.' }) }
-})
-
-app.post('/api/auth/google/complete', async (req, res, next) => {
-  try {
-    const profile = await getGoogleProfile(req.body.credential)
-    const phone = normalizePhone(req.body.phone)
-    const pin = String(req.body.pin || '')
-    if (phone.length < 10) return res.status(400).json({ error: 'Enter a valid phone number.' })
-    if (!/^\d{6}$/.test(pin)) return res.status(400).json({ error: 'PIN must be exactly 6 numbers.' })
-    if (await User.exists({ $or: [{ phone }, { email: profile.email }] })) return res.status(409).json({ error: 'This phone number or email already has an account. Sign in with that account instead.' })
-    const row = await User.create({ ...profile, phone, email_verified: true, pin_hash: bcrypt.hashSync(pin, 10) })
-    const user = { id: String(row._id), name: row.name, phone: row.phone }
-    res.status(201).json({ token: signToken(user), user })
-  } catch (e) {
-    if (e.code === 11000) return res.status(409).json({ error: 'This phone number or email already has an account. Sign in instead.' })
-    next(e)
-  }
 })
 
 app.post('/api/auth/login', async (req, res, next) => {

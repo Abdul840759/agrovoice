@@ -159,7 +159,6 @@ input:focus, select:focus, textarea:focus {
 .auth-notice { margin-top: 10px; color: var(--accent-text); font-size: 13px; }
 .auth-divider { display: flex; align-items: center; gap: 12px; margin: 18px 0 14px; color: var(--muted); font-size: 12px; }
 .auth-divider::before, .auth-divider::after { content: ''; height: 1px; flex: 1; background: var(--line); }
-.google-login { display: flex; justify-content: center; min-height: 40px; }
 .auth-secondary { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; }
 .auth-secondary button { border: 0; padding: 6px 0; background: transparent; color: var(--accent-text); font-size: 13px; font-weight: 650; }
 .auth-secondary button:disabled { opacity: .6; }
